@@ -21,3 +21,16 @@ const observer = new IntersectionObserver(entries => {
 document.querySelectorAll('#home,#work,#about').forEach(el => observer.observe(el));
 import './neural-path.js';
 import './brain.js';
+
+const cards = document.querySelectorAll('.featured-card,.project-card,.principle,.focus-case,.profile-facts');
+const reveal = new IntersectionObserver(entries => {
+  for (const entry of entries) if (entry.isIntersecting) { entry.target.classList.add('in'); reveal.unobserve(entry.target); }
+}, { threshold: .08 });
+for (const card of cards) {
+  card.classList.add('reveal'); reveal.observe(card);
+  card.addEventListener('pointermove', e => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', e.clientX - r.left + 'px');
+    card.style.setProperty('--my', e.clientY - r.top + 'px');
+  });
+}

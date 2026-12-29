@@ -1,59 +1,101 @@
+// A side-view brain built from overlapping ellipsoids, drawn as a living network on canvas.
 const byId = id => document.getElementById(id);
-// A folded, two-hemisphere surface sampled in 3D and projected onto the canvas.
 const canvas = byId('brain'), ctx = canvas.getContext('2d');
-const points = [], edges = [];
 let seed = 417;
 function random() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
-const rows = 36, cols = 66;
-for (let side = -1; side <= 1; side += 2) {
-  const start = points.length;
-  for (let r = 0; r <= rows; r++) {
-    const v = .035 + (Math.PI - .07) * r / rows;
-    for (let c = 0; c <= cols; c++) {
-      const u = Math.PI * c / cols;
-      const fold = .055 * Math.sin(13 * u + 2.4 * Math.sin(5 * v)) * Math.sin(10 * v + 1.8 * Math.cos(4 * u));
-      const ridge = 1 + fold + .023 * Math.sin(23 * u - 11 * v);
-      // Long axis runs front to back, with a shallow cleft at the midline.
-      const x = 1.36 * Math.cos(v) * ridge;
-      const y = .91 * Math.sin(v) * Math.cos(u) * ridge;
-      const z = side * (.035 + .77 * Math.sin(v) * Math.sin(u) * ridge);
-      points.push({x,y,z, glow: random()});
-      const n = start + r * (cols + 1) + c;
-      if (c > 0) edges.push([n,n-1]);
-      if (r > 0) edges.push([n,n-cols-1]);
-      if (r > 0 && c > 0 && random() < .22) edges.push([n,n-cols-2]);
-    }
+
+// x: front(+) to back(-), y: up, z: left/right. [centre, radii, colour, sample count]
+const parts = [
+  { c: [.08, .2, 0], r: [1.34, .84, .8], hue: 0, n: 3300 },     // cerebrum
+  { c: [.3, -.34, 0], r: [.82, .36, .7], hue: 1, n: 850 },      // temporal lobes
+  { c: [-.76, -.52, 0], r: [.52, .33, .56], hue: 2, n: 700 },   // cerebellum
+  { c: [-.24, -.86, 0], r: [.17, .5, .18], hue: 1, n: 150, tilt: .35 } // stem
+];
+const inside = (p, part) => {
+  let [x, y, z] = [p[0] - part.c[0], p[1] - part.c[1], p[2] - part.c[2]];
+  if (part.tilt) x -= y * part.tilt;
+  return (x / part.r[0]) ** 2 + (y / part.r[1]) ** 2 + (z / part.r[2]) ** 2 < .93;
+};
+const nodes = [];
+for (const part of parts) {
+  for (let tries = 0, made = 0; made < part.n && tries < part.n * 14; tries++) {
+    const u = random() * 2 - 1, t = random() * Math.PI * 2, s = Math.sqrt(1 - u * u);
+    const d = [s * Math.cos(t), u, s * Math.sin(t)];
+    let p = d.map((v, i) => part.c[i] + v * part.r[i]);
+    if (part.tilt) p[0] += (p[1] - part.c[1]) * part.tilt;
+    if (parts.some(other => other !== part && inside(p, other))) continue;
+    const [x, y, z] = p;
+    // Winding folds: keep points that sit on the ridges, so the gyri read as lines.
+    const wave = part.hue === 2
+      ? Math.sin(34 * y + 3 * x)
+      : Math.sin(9 * x + 2.6 * Math.sin(6 * y + 2 * z)) + Math.sin(10 * y + 2.4 * Math.sin(5 * x - 3 * z));
+    const ridge = Math.abs(wave) < (part.hue === 2 ? .5 : .42);
+    if (!ridge && random() > .06) continue;
+    const gap = part.hue === 0 ? 1 - .09 * Math.exp(-((z / .09) ** 2)) : 1; // central fissure
+    const bump = (ridge ? 1.018 : .975) * gap;
+    nodes.push({ x: x * bump, y: y * bump, z: z * bump, hue: part.hue, ridge, heat: 0, links: [] });
+    made++;
   }
 }
-let width = 0, height = 0, dpr = 1, paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let pointerX = 0, pointerY = 0, rotX = 0, rotY = 0, time = 0, lastTime = 0;
-let dirty = true;
-const pulses = [];
+const edges = [];
+for (let i = 0; i < nodes.length; i++) {
+  const a = nodes[i], near = [];
+  for (let j = 0; j < nodes.length; j++) {
+    if (i === j) continue;
+    const b = nodes[j], d = (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2;
+    if (d < .022) near.push([d, j]);
+  }
+  near.sort((p, q) => p[0] - q[0]);
+  for (const [, j] of near.slice(0, 3)) if (!nodes[j].links.includes(i)) {
+    a.links.push(j); nodes[j].links.push(i); edges.push([i, j]);
+  }
+}
+
+const colours = ['120,166,255', '176,132,255', '86,214,226'];
+function sprite(rgb) {
+  const s = document.createElement('canvas'); s.width = s.height = 32;
+  const g = s.getContext('2d'), grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(.18, 'rgba(' + rgb + ',.9)');
+  grad.addColorStop(1, 'rgba(' + rgb + ',0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 32, 32);
+  return s;
+}
+const sprites = colours.map(sprite);
+const dust = Array.from({ length: 90 }, () => ({ x: random(), y: random(), s: random() }));
+
+let width = 0, height = 0, paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let pointerX = 0, pointerY = 0, rotX = 0, rotY = 0, time = 0, last = 0, dirty = true, visible = true;
+const signals = [];
+function fire(from, hops) {
+  const links = nodes[from].links;
+  if (!links.length || signals.length > 260) return;
+  signals.push({ a: from, b: links[Math.floor(random() * links.length)], t: 0, hops });
+}
+let projected = [];
 const pulseButton = byId('send-pulse');
 function sendPulse(x = width / 2, y = height / 2) {
-  if (paused) return;
-  pulses.push({ x, y, start: time });
-  dirty = true;
-  if (pulses.length > 4) pulses.shift();
+  if (paused || !projected.length) return;
+  projected.map((p, i) => [(p.x - x) ** 2 + (p.y - y) ** 2 - p.z * 900, i])
+    .sort((a, b) => a[0] - b[0]).slice(0, 36)
+    .forEach(([, i]) => { nodes[i].heat = 1; fire(i, 9); fire(i, 7); });
 }
 pulseButton.addEventListener('click', () => sendPulse());
 canvas.addEventListener('click', e => {
-  const rect = canvas.getBoundingClientRect();
-  sendPulse(e.clientX - rect.left, e.clientY - rect.top);
+  const r = canvas.getBoundingClientRect(); sendPulse(e.clientX - r.left, e.clientY - r.top);
 });
-function resize() {
-  const rect = canvas.getBoundingClientRect(); width = rect.width; height = rect.height;
-  dpr = Math.min(devicePixelRatio || 1, 2); canvas.width = width * dpr; canvas.height = height * dpr;
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  dirty = true;
-}
-new ResizeObserver(resize).observe(canvas); resize();
 canvas.addEventListener('pointermove', e => {
   const r = canvas.getBoundingClientRect();
-  dirty = true;
-  pointerX = ((e.clientX-r.left)/r.width-.5)*.7; pointerY = ((e.clientY-r.top)/r.height-.5)*.5;
+  pointerX = (e.clientX - r.left) / r.width - .5; pointerY = (e.clientY - r.top) / r.height - .5; dirty = true;
 });
 canvas.addEventListener('pointerleave', () => { pointerX = 0; pointerY = 0; dirty = true; });
+function resize() {
+  const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  width = r.width; height = r.height; canvas.width = width * dpr; canvas.height = height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); dirty = true;
+}
+new ResizeObserver(resize).observe(canvas); resize();
+new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; dirty = true; }).observe(canvas);
 function updateButton() {
   dirty = true;
   document.documentElement.classList.toggle('motion-paused', paused);
@@ -61,63 +103,63 @@ function updateButton() {
   byId('motion-toggle').setAttribute('aria-pressed', String(paused));
   byId('render-state').textContent = paused ? '● PAUSED' : '● ACTIVE';
   pulseButton.disabled = paused;
-  if (paused) pulses.length = 0;
+  if (paused) { signals.length = 0; nodes.forEach(n => n.heat = 0); }
 }
 byId('motion-toggle').addEventListener('click', () => { paused = !paused; updateButton(); });
 updateButton();
+
 function draw(stamp) {
-  if (document.hidden || (paused && !dirty) || (!paused && !dirty && !pulses.length && Math.abs(pointerX-rotX)<.001 && Math.abs(pointerY-rotY)<.001) || (!paused && lastTime && stamp - lastTime < 32)) {
-    requestAnimationFrame(draw);
-    return;
-  }
-  dirty = false;
-  const dt = lastTime ? Math.min(40,stamp-lastTime) : 16; lastTime = stamp;
-  if (!paused) { time += dt * .001; rotX += (pointerX-rotX)*.025; rotY += (pointerY-rotY)*.025; }
-  ctx.clearRect(0,0,width,height);
-  const scale = Math.min(width/3.35,height/2.65);
-  const ay = -.43 + rotX, ax = -.19 + rotY, az = -.12;
-  const cy=Math.cos(ay),sy=Math.sin(ay),cx=Math.cos(ax),sx=Math.sin(ax),cz=Math.cos(az),sz=Math.sin(az);
-  const projected = points.map(p => {
-    const x=p.x*cy+p.z*sy, z=-p.x*sy+p.z*cy;
-    const y=p.y*cx-z*sx, zz=p.y*sx+z*cx;
-    const xx=x*cz-y*sz, yy=x*sz+y*cz, perspective=4.8/(4.8-zz);
-    return {x:width*.5+xx*scale*perspective,y:height*.51-yy*scale*perspective,z:zz,glow:p.glow};
-  });
-  // Faint concentric scanner rings behind the surface.
-  ctx.lineWidth = 1;
-  for (let i=0;i<3;i++) {
-    ctx.beginPath(); ctx.ellipse(width*.5,height*.52,scale*(1.42+i*.12),scale*(.73+i*.09),-.12,0,Math.PI*2);
-    ctx.strokeStyle='rgba(75,135,255,'+(.10-i*.023)+')'; ctx.stroke();
-  }
-  ctx.beginPath();
-  for (const [a,b] of edges) { const p=projected[a],q=projected[b]; ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y); }
-  ctx.strokeStyle='rgba(75,135,255,.23)';ctx.lineWidth=.65;ctx.stroke();
-  for (let i = pulses.length - 1; i >= 0; i--) {
-    if (time - pulses[i].start > 1.6) pulses.splice(i, 1);
-  }
-  for (let i=0;i<projected.length;i++) {
-    const p=projected[i], depth=Math.max(0,Math.min(1,(p.z+1.2)/2.4));
-    let signal=0;
-    for (const pulse of pulses) {
-      const age = time - pulse.start;
-      const distance = Math.hypot(p.x - pulse.x, p.y - pulse.y);
-      const front = age * Math.max(width, height) * .75;
-      signal = Math.max(signal, Math.exp(-Math.pow((distance-front)/15, 2)) * (1-age/1.6));
-    }
-    const alpha=.12+depth*.46+signal*.42;
-    ctx.fillStyle='rgba(155,197,255,'+Math.min(1,alpha)+')';
-    const radius=.55+depth*.65+signal*1.2;
-    ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);ctx.fill();
-    if (signal>.91 && depth>.5) { ctx.fillStyle='rgba(86,145,255,.12)';ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fill(); }
-  }
-  for (const pulse of pulses) {
-    const age = time - pulse.start;
-    ctx.beginPath();
-    ctx.arc(pulse.x, pulse.y, Math.max(1, age * Math.max(width, height) * .75), 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(112,166,255,' + (.32 * (1-age/1.6)) + ')';
-    ctx.lineWidth = 1.5; ctx.stroke();
-  }
   requestAnimationFrame(draw);
+  if (!visible || document.hidden || (paused && !dirty) || (!dirty && stamp - last < 30)) return;
+  const dt = last ? Math.min(.05, (stamp - last) / 1000) : .016; last = stamp; dirty = false;
+  if (!paused) { time += dt; rotX += (pointerX - rotX) * .06; rotY += (pointerY - rotY) * .06; }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, width, height);
+  const scale = Math.min(width / 3.15, height / 2.55);
+  const ay = -.28 + Math.sin(time * .28) * .42 + rotX * .9, ax = .08 + rotY * .5;
+  const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+  projected = nodes.map(p => {
+    const x = p.x * cy + p.z * sy, z = -p.x * sy + p.z * cy;
+    const y = p.y * cx - z * sx, zz = p.y * sx + z * cx, k = 5 / (5 - zz);
+    return { x: width / 2 + x * scale * k, y: height * .47 - y * scale * k, z: zz, d: Math.max(0, Math.min(1, (zz + 1) / 2)) };
+  });
+  ctx.globalCompositeOperation = 'lighter';
+  for (const m of dust) {
+    ctx.fillStyle = 'rgba(140,180,255,' + (.08 + .14 * m.s) + ')';
+    ctx.fillRect(m.x * width, ((m.y - time * .006 * (m.s + .2)) % 1 + 1) % 1 * height, 1 + m.s, 1 + m.s);
+  }
+  // Edges are batched by colour and depth to keep draw calls low.
+  const layers = Array.from({ length: 9 }, () => new Path2D());
+  for (const [a, b] of edges) {
+    const p = projected[a], q = projected[b], band = Math.min(2, Math.floor((p.d + q.d) * 1.5));
+    const path = layers[nodes[a].hue * 3 + band];
+    path.moveTo(p.x, p.y); path.lineTo(q.x, q.y);
+  }
+  ctx.lineWidth = .7;
+  layers.forEach((path, i) => {
+    ctx.strokeStyle = 'rgba(' + colours[Math.floor(i / 3)] + ',' + [.07, .2, .5][i % 3] + ')';
+    ctx.stroke(path);
+  });
+  nodes.forEach((n, i) => {
+    const p = projected[i], size = (n.ridge ? 2.8 : 1.4) + p.d * (n.ridge ? 4 : 1.8) + n.heat * 10;
+    ctx.globalAlpha = Math.min(1, .12 + p.d * p.d * .8 + n.heat);
+    ctx.drawImage(sprites[n.hue], p.x - size / 2, p.y - size / 2, size, size);
+    n.heat *= paused ? 1 : .9;
+  });
+  ctx.globalAlpha = 1;
+  if (paused) return;
+  if (random() < .5) fire(Math.floor(random() * nodes.length), 6);
+  for (let i = signals.length - 1; i >= 0; i--) {
+    const s = signals[i]; s.t += dt * 7;
+    if (s.t >= 1) {
+      signals.splice(i, 1); nodes[s.b].heat = Math.max(nodes[s.b].heat, .75);
+      if (s.hops > 0) fire(s.b, s.hops - 1);
+      continue;
+    }
+    const p = projected[s.a], q = projected[s.b], x = p.x + (q.x - p.x) * s.t, y = p.y + (q.y - p.y) * s.t;
+    ctx.strokeStyle = 'rgba(214,232,255,' + (.25 + p.d * .55) + ')'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(x, y); ctx.stroke();
+    ctx.drawImage(sprites[nodes[s.a].hue], x - 5, y - 5, 10, 10);
+  }
 }
 requestAnimationFrame(draw);
-
