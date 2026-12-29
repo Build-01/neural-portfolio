@@ -33,6 +33,7 @@ const pulseButton = byId('send-pulse');
 function sendPulse(x = width / 2, y = height / 2) {
   if (paused) return;
   pulses.push({ x, y, start: time });
+  dirty = true;
   if (pulses.length > 4) pulses.shift();
 }
 pulseButton.addEventListener('click', () => sendPulse());
@@ -49,9 +50,10 @@ function resize() {
 new ResizeObserver(resize).observe(canvas); resize();
 canvas.addEventListener('pointermove', e => {
   const r = canvas.getBoundingClientRect();
+  dirty = true;
   pointerX = ((e.clientX-r.left)/r.width-.5)*.7; pointerY = ((e.clientY-r.top)/r.height-.5)*.5;
 });
-canvas.addEventListener('pointerleave', () => { pointerX = 0; pointerY = 0; });
+canvas.addEventListener('pointerleave', () => { pointerX = 0; pointerY = 0; dirty = true; });
 function updateButton() {
   dirty = true;
   document.documentElement.classList.toggle('motion-paused', paused);
@@ -64,16 +66,16 @@ function updateButton() {
 byId('motion-toggle').addEventListener('click', () => { paused = !paused; updateButton(); });
 updateButton();
 function draw(stamp) {
-  if (document.hidden || (paused && !dirty) || (!paused && lastTime && stamp - lastTime < 32)) {
+  if (document.hidden || (paused && !dirty) || (!paused && !dirty && !pulses.length && Math.abs(pointerX-rotX)<.001 && Math.abs(pointerY-rotY)<.001) || (!paused && lastTime && stamp - lastTime < 32)) {
     requestAnimationFrame(draw);
     return;
   }
   dirty = false;
   const dt = lastTime ? Math.min(40,stamp-lastTime) : 16; lastTime = stamp;
-  if (!paused) { time += dt * .001; rotX += (pointerX-rotX)*.055; rotY += (pointerY-rotY)*.055; }
+  if (!paused) { time += dt * .001; rotX += (pointerX-rotX)*.025; rotY += (pointerY-rotY)*.025; }
   ctx.clearRect(0,0,width,height);
   const scale = Math.min(width/3.35,height/2.65);
-  const ay = -.43 + Math.sin(time*.34)*.19 + rotX, ax = -.19 + rotY, az = -.12;
+  const ay = -.43 + rotX, ax = -.19 + rotY, az = -.12;
   const cy=Math.cos(ay),sy=Math.sin(ay),cx=Math.cos(ax),sx=Math.sin(ax),cz=Math.cos(az),sz=Math.sin(az);
   const projected = points.map(p => {
     const x=p.x*cy+p.z*sy, z=-p.x*sy+p.z*cy;
@@ -95,7 +97,7 @@ function draw(stamp) {
   }
   for (let i=0;i<projected.length;i++) {
     const p=projected[i], depth=Math.max(0,Math.min(1,(p.z+1.2)/2.4));
-    let signal=Math.pow(Math.max(0,Math.sin(p.x/Math.max(width,1)*15-time*2.1+p.glow*2)),12);
+    let signal=0;
     for (const pulse of pulses) {
       const age = time - pulse.start;
       const distance = Math.hypot(p.x - pulse.x, p.y - pulse.y);

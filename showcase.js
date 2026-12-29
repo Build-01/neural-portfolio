@@ -1,4 +1,4 @@
-import { mountGallery } from './gallery.js';
+import { mountFeatured } from './featured.js';
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -121,8 +121,7 @@ export function renderShowcase(projects) {
   });
   dialog.addEventListener('close',()=>trigger?.focus());
   const featured=projects.find(p=>p.title==='PAU biziz');
-  const galleryProjects=featured?[featured,...projects.filter(p=>p!==featured)]:projects;
-  mountGallery(document.getElementById('featured-project'),galleryProjects,artwork,open);
+  mountFeatured(document.getElementById('featured-project'),featured || projects[0],artwork,open);
   projects.filter(p=>p!==featured).forEach((project,index)=>{
     const card=el('article','card project-card');
     const art=illustration(project.title,'card-art project-art');

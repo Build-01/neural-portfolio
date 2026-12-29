@@ -19,23 +19,5 @@ const observer = new IntersectionObserver(entries => {
   }
 }, { rootMargin: '-20% 0px -55% 0px' });
 document.querySelectorAll('#home,#work,#about').forEach(el => observer.observe(el));
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-if ('IntersectionObserver' in window) {
-  const reveal = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      if (!reducedMotion.matches && !document.documentElement.classList.contains('motion-paused')) {
-        const index = [...byId('projects').children].indexOf(entry.target);
-        entry.target.animate(
-          [{ opacity: .25, transform: 'translateY(22px)' }, { opacity: 1, transform: 'translateY(0)' }],
-          { duration: 520, delay: (index % 3) * 75, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' }
-        );
-      }
-      reveal.unobserve(entry.target);
-    }
-  }, { threshold: .12 });
-  document.querySelectorAll('.card').forEach(card => reveal.observe(card));
-}
-
-
+import './neural-path.js';
 import './brain.js';
