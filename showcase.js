@@ -1,3 +1,4 @@
+import { mountGallery } from './gallery.js';
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -120,16 +121,8 @@ export function renderShowcase(projects) {
   });
   dialog.addEventListener('close',()=>trigger?.focus());
   const featured=projects.find(p=>p.title==='PAU biziz');
-  if(featured){
-    const card=el('article','featured-card');
-    const copy=el('div','featured-copy');
-    copy.append(el('div','eyebrow','FEATURED PROJECT'),el('h3','',featured.title),
-      el('p','',featured.description),tagList(featured));
-    const button=el('button','showcase-button','Explore case study →');
-    button.type='button';button.addEventListener('click',()=>open(featured,button));copy.append(button);
-    const art=illustration(featured.title,'featured-art');
-    card.append(copy,art);document.getElementById('featured-project').append(card);
-  }
+  const galleryProjects=featured?[featured,...projects.filter(p=>p!==featured)]:projects;
+  mountGallery(document.getElementById('featured-project'),galleryProjects,artwork,open);
   projects.filter(p=>p!==featured).forEach((project,index)=>{
     const card=el('article','card project-card');
     const art=illustration(project.title,'card-art project-art');
