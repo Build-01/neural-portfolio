@@ -7,6 +7,6 @@
     "dev": "node server.mjs",
     "build": "node build.mjs",
     "preview": "node server.mjs --dist",
-    "test": "npm run build && node smoke-test.mjs"
+    "test": "npm run build && node smoke-test.mjs && node --test showcase.test.mjs"
   }
 }

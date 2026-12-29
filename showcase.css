@@ -1,0 +1,36 @@
+.featured-card{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);border:1px solid #2b4774;border-radius:10px;overflow:hidden;background:linear-gradient(125deg,#102443,#0a1429 65%)}
+.featured-copy{padding:clamp(24px,3.6vw,55px);align-self:center}
+.featured-copy h3{font-size:clamp(32px,4vw,60px);line-height:1;letter-spacing:-.06em;margin:14px 0;color:var(--text)}
+.featured-copy p{font-size:clamp(16px,1.4vw,20px);line-height:1.6;color:#b3c2db;max-width:440px}
+.featured-art,.project-art,.dialog-art{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#1c3864,#0a172e 72%)}
+.featured-art{min-height:300px;display:grid;place-items:center}
+.featured-art svg,.dialog-art svg{width:100%;height:auto;display:block}
+.featured-art:after,.dialog-art:after,.project-art:after{content:"PROJECT ILLUSTRATION";position:absolute;right:12px;bottom:10px;color:#90a9d1;font:9px var(--mono);letter-spacing:.1em}
+.showcase-button{display:inline-flex;align-items:center;gap:8px;cursor:pointer;border:1px solid #34517c;background:#13294b;color:#a8c8ff;border-radius:4px;padding:10px 15px;font-size:14px;font-weight:600;transition:background .2s,border-color .2s}
+.showcase-button:hover{background:#1b3963;border-color:#659bff}
+.featured-copy .showcase-button{margin-top:23px;background:var(--cyan);color:#07142a;border-color:var(--cyan)}
+.featured-copy .showcase-button:hover{background:#8db8ff}
+.archive-heading{display:flex;align-items:baseline;justify-content:space-between;margin:38px 0 16px}
+.archive-heading h3{font-size:25px;letter-spacing:-.04em;margin:0}
+.archive-heading span{font:10px var(--mono);letter-spacing:.1em;color:var(--muted)}
+.project-card{display:flex;flex-direction:column}
+.project-art{height:165px;border-bottom:1px solid var(--line)}
+.project-art svg{width:100%;height:100%;display:block;transition:transform .35s ease}
+.project-card .card-body{display:flex;flex:1;flex-direction:column;align-items:flex-start}
+.project-card .showcase-button{margin-top:auto}
+.project-card .tags{margin-bottom:18px}
+.project-card:hover .project-art svg{transform:scale(1.035)}
+.project-dialog{padding:0;border:1px solid #34517c;border-radius:10px;background:#0a1429;color:var(--text);width:min(680px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 25px 100px #0009}
+.project-dialog::backdrop{background:#030814c9;backdrop-filter:blur(4px)}
+.dialog-inner{position:relative}
+.dialog-close{position:absolute;right:12px;top:12px;z-index:2;width:36px;height:36px;border:1px solid #48638a;border-radius:50%;background:#0a1730;color:var(--text);font-size:25px;line-height:1;cursor:pointer}
+.dialog-art{max-height:250px;display:grid;place-items:center}
+.dialog-art svg{max-height:250px}
+.dialog-content{padding:clamp(22px,4vw,36px)}
+.dialog-content h2{font-size:clamp(32px,5vw,52px)}
+.dialog-content h3{font-size:19px;letter-spacing:-.03em;margin:23px 0 5px}
+.dialog-content p{color:#aebdd7;line-height:1.65;margin:6px 0 14px}
+.dialog-links{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:24px}
+body:has(.project-dialog[open]){overflow:hidden}
+@media(max-width:760px){.featured-card{grid-template-columns:1fr}.featured-art{min-height:0;order:-1}.project-art{height:150px}.archive-heading span{display:none}}
+@media(prefers-reduced-motion:reduce){.project-art svg,.showcase-button{transition:none}}
